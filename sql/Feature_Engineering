@@ -1,0 +1,156 @@
+--Feature Engineering
+
+--Calculate the average views per uploaded video for each channel.
+select 
+	channel_name,
+	AVG(view_count) as AvgViews
+from video_statistics
+group by channel_name;
+
+--Calculate the views generated per subscriber.
+select 
+	sum(total_views)/sum(subscribers) as views_per_subscriber
+from channel_statistics
+where total_views!=0 and subscribers!=0;
+
+--Calculate the subscriber-to-view ratio.
+select
+	cast(sum(subscribers)*100 as float)/sum(total_views) as subscriber_to_view_ratio
+from channel_statistics;
+
+--Rank channels by average views per video
+select *,DENSE_RANK() over(order by AvgViews desc) as channel_rank
+from(
+select 
+	channel_name,
+	AVG(view_count) as AvgViews
+from video_statistics
+group by channel_name)t;
+
+--Rank channels by views per subscriber.
+select *,DENSE_RANK() over(order by views_per_subscriber desc) as channel_rank
+from(
+select 
+	channel_name,
+	sum(total_views)/sum(subscribers) as views_per_subscriber
+from channel_statistics
+where total_views!=0 and subscribers!=0
+group by channel_name)t;
+
+--Find channels whose average views per video are higher than the overall dataset average.
+select 
+	channel_name,
+	avg(view_count) as avgViews
+from video_statistics
+group by channel_name
+having avg(view_count)>
+	(select 
+		AVG(view_count) as TotalAvgViews
+	from video_statistics);
+
+--average likes per video for each channel
+select 
+	channel_name,
+	avg(like_count) as avgLikes
+from video_statistics
+group by channel_name;
+
+--Calculate the average comments per video for each channel.
+select 
+	channel_name,
+	avg(comment_count) as avgComments
+from video_statistics
+group by channel_name;
+
+--Calculate the average video duration for each channel.
+select 
+	channel_name,
+	avg(duration_seconds) as avgDuration
+from video_statistics
+group by channel_name;
+
+--like-to-view ratio for each channel
+select
+	channel_name,
+	round(cast(sum(like_count)*100 as float)/sum(view_count),3) as like_to_view_ratio
+from video_statistics
+group by channel_name;
+
+--Calculate the comment-to-view ratio for each channel.
+select
+	channel_name,
+	round(cast(sum(comment_count)*100 as float)/sum(view_count),3) as comment_to_view_ratio
+from video_statistics
+group by channel_name;
+
+--rank channels by average engagement rate
+select channel_name,DENSE_RANK() over(order by video_engagement_rate desc) as video_rank
+from(
+SELECT
+    video_title,
+    channel_name,
+    ((like_count + comment_count) * 100.0) /
+    NULLIF(view_count,0) AS video_engagement_rate
+FROM video_statistics)t;
+
+select channel_name,DENSE_RANK() over(order by channel_engagement_rate desc) as channel_rank
+from(
+SELECT
+    channel_name,
+    round(((sum(like_count) +sum(comment_count)) * 100.0) /
+    (NULLIF(sum(view_count),0)),2)  AS channel_engagement_rate
+FROM video_statistics
+GROUP BY channel_name)t;
+
+--Calculate the average number of uploads per year for each channel.
+
+WITH YearlyUploads AS
+(
+    SELECT
+        channel_name,
+        YEAR(published_date) AS upload_year,
+        COUNT(video_id) AS uploads
+    FROM video_statistics
+    GROUP BY
+        channel_name,
+        YEAR(published_date)
+)
+
+SELECT
+    channel_name,
+    ROUND(AVG(CAST(uploads AS FLOAT)),2) AS avg_uploads_per_year
+FROM YearlyUploads
+GROUP BY channel_name
+ORDER BY avg_uploads_per_year DESC;
+
+--Viral rate
+WITH TotalVideos AS
+(
+    SELECT
+        channel_name,
+        COUNT(video_id) AS total_videos
+    FROM video_statistics
+    GROUP BY channel_name
+),
+VideosWith1MViews AS
+(
+    SELECT
+        channel_name,
+        COUNT(video_id) AS viral_videos
+    FROM video_statistics
+    WHERE view_count > 1000000
+    GROUP BY channel_name
+)
+
+SELECT
+    t.channel_name,
+    t.total_videos,
+    COALESCE(v.viral_videos, 0) AS viral_videos,
+    cast(
+        COALESCE(v.viral_videos, 0) * 100.0
+        / NULLIF(t.total_videos, 0)
+		as decimal(10,2)) AS viral_rate
+FROM TotalVideos t
+LEFT JOIN VideosWith1MViews v
+    ON t.channel_name = v.channel_name
+ORDER BY viral_rate DESC;
