@@ -42,8 +42,8 @@ The final Power BI dashboard enables users to compare creators, analyze video pe
 
 The dataset consists of:
 
-- **201 YouTube Creators**
-- **329,000+ Videos**
+- **946 YouTube Creators**
+- **9,858 Videos**
 - Channel Statistics
 - Video Statistics
 - Video Categories
