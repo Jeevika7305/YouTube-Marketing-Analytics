@@ -43,7 +43,7 @@ where published_at is null;
 
 select channel_name
 from channel_statistics
-where subscribers<0 or total_views<0 or total_videos<0;
+where subscribers=0 or total_views=0 or total_videos=0;
 
 select video_id
 from video_statistics
@@ -212,6 +212,7 @@ from channel_statistics
 order by published_at;
 
 --Phase3 Video Analysis
+
 --high performing videos
 select 
 	top 20
